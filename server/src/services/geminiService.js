@@ -1,10 +1,12 @@
-import { GoogleGenAI, ApiError } from '@google/genai';
+import { GoogleGenAI, ApiError, ThinkingLevel } from '@google/genai';
 import { AppError } from '../utils/AppError.js';
 import { validateStudyPack } from '../utils/validateStudyPack.js';
 
-// "gemini-flash-latest" always points at Google's current Flash model.
-// Set GEMINI_MODEL in .env to pin a specific version for reproducibility.
-const DEFAULT_MODEL = 'gemini-flash-latest';
+// Pinned to a specific Flash version so results are predictable.
+// Override with GEMINI_MODEL in .env (e.g. when Google releases a newer Flash).
+const DEFAULT_MODEL = 'gemini-3.8-flash';
+// Used only if the main model is still overloaded after retries.
+const DEFAULT_FALLBACK_MODEL = 'gemini-3.6-flash';
 
 // JSON Schema that Gemini's output must follow (structured output).
 const studyPackJsonSchema = {
@@ -67,16 +69,32 @@ export async function generateStudyPack(lectureText, { truncated = false } = {})
   const ai = getClient();
 
   let response;
+  const request = (model) =>
+    withRetry(() =>
+      ai.models.generateContent({
+        model,
+        contents: buildPrompt(lectureText, truncated),
+        config: {
+          responseMimeType: 'application/json',
+          responseJsonSchema: studyPackJsonSchema,
+          temperature: 0.4,
+          // Summarising a lecture doesn't need deep reasoning; low thinking is much faster.
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
+      })
+    );
+
+  const primary = process.env.GEMINI_MODEL || DEFAULT_MODEL;
+  const fallback = process.env.GEMINI_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL;
   try {
-    response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || DEFAULT_MODEL,
-      contents: buildPrompt(lectureText, truncated),
-      config: {
-        responseMimeType: 'application/json',
-        responseJsonSchema: studyPackJsonSchema,
-        temperature: 0.4,
-      },
-    });
+    try {
+      response = await request(primary);
+    } catch (err) {
+      // Only fall back on temporary errors; a bad key would fail on any model.
+      if (!isRetryable(err) || fallback === primary) throw err;
+      console.warn(`${primary} unavailable, falling back to ${fallback}`);
+      response = await request(fallback);
+    }
   } catch (err) {
     console.error('Gemini API error:', err?.status, err?.message);
     throw toFriendlyGeminiError(err);
@@ -97,6 +115,24 @@ export async function generateStudyPack(lectureText, { truncated = false } = {})
   return result.data;
 }
 
+// Temporary failures (overloaded model, rate limit, internal error) often succeed on retry.
+const RETRYABLE = new Set([429, 500, 503]);
+const RETRY_DELAYS_MS = [1000, 3000]; // exponential-ish backoff: 2 retries
+
+const isRetryable = (err) => err instanceof ApiError && RETRYABLE.has(err.status);
+
+async function withRetry(fn) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (!isRetryable(err) || attempt >= RETRY_DELAYS_MS.length) throw err;
+      console.warn(`Gemini returned ${err.status}, retrying in ${RETRY_DELAYS_MS[attempt]} ms...`);
+      await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+    }
+  }
+}
+
 function toFriendlyGeminiError(err) {
   const status = err instanceof ApiError ? err.status : undefined;
   if (status === 400 && /api key/i.test(err.message)) {
@@ -110,6 +146,9 @@ function toFriendlyGeminiError(err) {
   }
   if (status === 429) {
     return new AppError(429, 'The AI service is busy or the free quota was reached. Please wait a minute and try again.');
+  }
+  if (status === 503) {
+    return new AppError(503, 'The AI model is overloaded right now. Please try again in a minute.');
   }
   return new AppError(502, 'The AI service failed to respond. Please try again in a moment.');
 }
