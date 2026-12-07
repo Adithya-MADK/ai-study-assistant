@@ -55,12 +55,18 @@ ${lectureText}
 --- LECTURE MATERIAL END ---`;
 }
 
+const REQUEST_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 45_000;
+
 let client; // created lazily so the server can start without a key
 function getClient() {
   if (!process.env.GEMINI_API_KEY) {
     throw new AppError(500, 'Server is missing GEMINI_API_KEY. Add it to server/.env and restart the server.');
   }
-  client ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  client ??= new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY,
+    // Without a timeout a stuck request would leave the user waiting forever.
+    httpOptions: { timeout: REQUEST_TIMEOUT_MS },
+  });
   return client;
 }
 
@@ -90,8 +96,8 @@ export async function generateStudyPack(lectureText, { truncated = false } = {})
     try {
       response = await request(primary);
     } catch (err) {
-      // Only fall back on temporary errors; a bad key would fail on any model.
-      if (!isRetryable(err) || fallback === primary) throw err;
+      // Only fall back on temporary errors or timeouts; a bad key would fail on any model.
+      if (!(isRetryable(err) || isTimeout(err)) || fallback === primary) throw err;
       console.warn(`${primary} unavailable, falling back to ${fallback}`);
       response = await request(fallback);
     }
@@ -120,6 +126,9 @@ const RETRYABLE = new Set([429, 500, 503]);
 const RETRY_DELAYS_MS = [1000, 3000]; // exponential-ish backoff: 2 retries
 
 const isRetryable = (err) => err instanceof ApiError && RETRYABLE.has(err.status);
+// The SDK aborts the fetch when httpOptions.timeout expires. Not retried on the
+// same model (another 45 s wait is too long), but it does trigger the fallback.
+const isTimeout = (err) => err?.name === 'AbortError';
 
 async function withRetry(fn) {
   for (let attempt = 0; ; attempt++) {
@@ -134,6 +143,9 @@ async function withRetry(fn) {
 }
 
 function toFriendlyGeminiError(err) {
+  if (isTimeout(err)) {
+    return new AppError(504, 'The AI took too long to respond. Please try again.');
+  }
   const status = err instanceof ApiError ? err.status : undefined;
   if (status === 400 && /api key/i.test(err.message)) {
     return new AppError(500, 'The Gemini API key is invalid. Check GEMINI_API_KEY in server/.env.');
