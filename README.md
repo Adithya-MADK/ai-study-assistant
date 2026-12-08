@@ -13,10 +13,12 @@ Before exams, students often have dozens of long slide decks to revise. Turning 
 - **PDF upload**: drag & drop or file picker, `.pdf` only, max 10 MB
 - **Short notes**: 8–15 concise, exam-focused bullet points, with one-click **Copy notes**
 - **Quiz**: 5–10 multiple-choice questions with instant ✓/✗ feedback, an explanation for every answer, a final score and a retry option
-- **Clear loading state**: spinner, progress messages that change every few seconds, elapsed time, and a Cancel button. The Generate button is disabled while a request is running.
+- **Clear loading state**: animated book and spinner, progress messages that change every few seconds, elapsed time, and a Cancel button. The Generate button is disabled while a request is running.
 - **Friendly errors** for every failure: wrong file type, file too large, scanned PDF with no text, AI overloaded, timeout, bad API key
 - **Resilient AI calls**: retry with backoff, automatic fallback model, request timeouts
-- **Responsive**: works down to 375 px phone widths
+- **Polished "study desk" design**: indigo + amber highlighter palette (WCAG AA contrast), Nunito/Inter fonts, dotted-paper background, inline SVG icons, and a 3-step "How it works" intro
+- **Purposeful animations** (framer-motion, 150–400 ms): staggered notes, sliding tab pill, a page-flipping book while loading, answer pop/shake with a self-drawing ✓/✗, question slides, a counting score and confetti at ≥ 80 %. All of it respects the OS **reduce motion** setting.
+- **Responsive and accessible**: works down to 375 px phone widths, keyboard-friendly, real buttons, ARIA tabs and live regions
 - **No database, no login**: files are processed in memory and never saved
 
 ## Screenshots
@@ -37,6 +39,8 @@ Before exams, students often have dozens of long slide decks to revise. Turning 
 | Layer | Technology |
 |---|---|
 | Frontend | React 19, Vite, plain CSS (custom properties, no UI library) |
+| Animation | framer-motion (with `MotionConfig reducedMotion="user"`) |
+| Fonts | Nunito + Inter, self-hosted via Fontsource (no runtime request to Google) |
 | Backend | Node.js, Express 5 |
 | File upload | multer (in-memory storage) |
 | PDF text extraction | pdf-parse |
@@ -109,7 +113,10 @@ ai-study-assistant/
 │   └── src/
 │       ├── App.jsx              # page state: file, loading, error, result
 │       ├── api.js               # fetch wrapper with friendly errors
-│       └── components/          # FileUpload, LoadingState, Tabs, NotesView, Quiz, QuestionCard
+│       ├── motion.js            # shared framer-motion variants
+│       ├── index.css            # design tokens and all styles
+│       └── components/          # Header, Hero, Footer, FileUpload, LoadingState, Tabs,
+│                                # NotesView, Quiz, QuestionCard, Confetti, Icons
 ├── server/                      # Express API
 │   ├── .env.example
 │   └── src/
