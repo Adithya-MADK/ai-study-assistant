@@ -1,5 +1,11 @@
 import { useRef, useState } from 'react'
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { generateStudyPack } from './api.js'
+import { fadeUp, screen } from './motion.js'
+import Header from './components/Header.jsx'
+import Hero from './components/Hero.jsx'
+import Footer from './components/Footer.jsx'
+import { AlertIcon, FileIcon, SparkleIcon, UploadIcon } from './components/Icons.jsx'
 import FileUpload from './components/FileUpload.jsx'
 import LoadingState from './components/LoadingState.jsx'
 import Tabs from './components/Tabs.jsx'
@@ -55,75 +61,97 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <header className="header">
-        <h1>📚 AI Study Assistant</h1>
-        <p className="muted">Upload a lecture PDF and get short notes plus a quiz to test yourself.</p>
-      </header>
+    // reducedMotion="user": framer-motion skips transform animations when the
+    // OS "reduce motion" setting is on.
+    <MotionConfig reducedMotion="user">
+      <div className="page">
+        <Header />
 
-      <main>
-        {!result && (
-          <section className="card">
-            <FileUpload file={file} onSelect={selectFile} onError={setError} disabled={isLoading} />
+        <main className="app">
+          <AnimatePresence mode="wait" initial={true}>
+            {!result ? (
+              <motion.div key="upload" className="view" variants={screen} initial="hidden" animate="show" exit="exit">
+                <Hero />
 
-            {error && (
-              <div className="error" role="alert">
-                <span aria-hidden="true">⚠️</span> {error}
-              </div>
+                <motion.section className="card upload-card" variants={fadeUp} aria-label="Upload your lecture">
+                  <FileUpload file={file} onSelect={selectFile} onError={setError} disabled={isLoading} />
+
+                  <AnimatePresence>
+                    {error && (
+                      <motion.div
+                        className="error"
+                        role="alert"
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <AlertIcon size={20} /> <span>{error}</span>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-block"
+                    disabled={!file || isLoading}
+                    aria-busy={isLoading}
+                    onClick={handleGenerate}
+                  >
+                    {isLoading ? (
+                      <>
+                        <span className="btn-spinner" aria-hidden="true" /> Generating…
+                      </>
+                    ) : (
+                      <>
+                        <SparkleIcon size={20} /> Generate notes &amp; quiz
+                      </>
+                    )}
+                  </button>
+
+                  <AnimatePresence>{isLoading && <LoadingState onCancel={cancel} />}</AnimatePresence>
+                </motion.section>
+              </motion.div>
+            ) : (
+              <motion.section key="results" className="card results" variants={screen} initial="hidden" animate="show" exit="exit">
+                <motion.div className="results-header" variants={fadeUp}>
+                  <div>
+                    <p className="results-meta muted small">
+                      <FileIcon size={16} /> From {file?.name}
+                    </p>
+                    <h2>{result.title}</h2>
+                  </div>
+                  <button type="button" className="btn btn-ghost" onClick={reset}>
+                    <UploadIcon size={18} /> Upload another PDF
+                  </button>
+                </motion.div>
+
+                {result.truncated && (
+                  <motion.p className="notice" variants={fadeUp}>
+                    This PDF was very long, so only the first part was used to generate notes and questions.
+                  </motion.p>
+                )}
+
+                <motion.div variants={fadeUp}>
+                  <Tabs tabs={TABS} active={activeTab} onChange={setActiveTab} />
+                </motion.div>
+
+                {/* Both panels stay mounted so quiz progress isn't lost when switching tabs */}
+                <motion.div variants={fadeUp}>
+                  <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" hidden={activeTab !== 'notes'}>
+                    <NotesView title={result.title} notes={result.notes} />
+                  </div>
+                  <div role="tabpanel" id="panel-quiz" aria-labelledby="tab-quiz" hidden={activeTab !== 'quiz'}>
+                    <Quiz questions={result.quiz} />
+                  </div>
+                </motion.div>
+              </motion.section>
             )}
+          </AnimatePresence>
+        </main>
 
-            <button
-              type="button"
-              className="btn btn-primary btn-block"
-              disabled={!file || isLoading}
-              aria-busy={isLoading}
-              onClick={handleGenerate}
-            >
-              {isLoading ? (
-                <>
-                  <span className="btn-spinner" aria-hidden="true" /> Generating…
-                </>
-              ) : (
-                'Generate notes & quiz'
-              )}
-            </button>
-
-            {isLoading && <LoadingState onCancel={cancel} />}
-          </section>
-        )}
-
-        {result && (
-          <section className="card results">
-            <div className="results-header">
-              <div>
-                <p className="muted small">From {file?.name}</p>
-                <h2>{result.title}</h2>
-              </div>
-              <button type="button" className="btn btn-ghost" onClick={reset}>
-                Upload another PDF
-              </button>
-            </div>
-
-            {result.truncated && (
-              <p className="notice">
-                This PDF was very long, so only the first part was used to generate notes and questions.
-              </p>
-            )}
-
-            <Tabs tabs={TABS} active={activeTab} onChange={setActiveTab} />
-
-            {/* Both panels stay mounted so quiz progress isn't lost when switching tabs */}
-            <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" hidden={activeTab !== 'notes'}>
-              <NotesView title={result.title} notes={result.notes} />
-            </div>
-            <div role="tabpanel" id="panel-quiz" aria-labelledby="tab-quiz" hidden={activeTab !== 'quiz'}>
-              <Quiz questions={result.quiz} />
-            </div>
-          </section>
-        )}
-      </main>
-
-      <footer className="footer muted small">AI-generated content can contain mistakes. Always check against your lecture.</footer>
-    </div>
+        <Footer />
+      </div>
+    </MotionConfig>
   )
 }

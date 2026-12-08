@@ -197,7 +197,7 @@ a {
 .hero h1 {
   font-size: clamp(2rem, 5.2vw, 3.2rem);
   font-weight: 800;
-  max-width: 16ch;
+  max-width: 22ch;
 }
 
 .hero-subtitle {
@@ -259,6 +259,12 @@ a {
   right: -14px;
   width: 12px;
   border-top: 2px dotted var(--border-strong);
+}
+
+.step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .step-icon {
@@ -1010,11 +1016,6 @@ a {
     width: 40px;
     height: 40px;
     flex-shrink: 0;
-  }
-
-  .step-text {
-    display: flex;
-    flex-direction: column;
   }
 
   .dropzone {
