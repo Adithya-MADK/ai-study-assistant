@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react'
+import { motion } from 'framer-motion'
+import { FileIcon, UploadIcon } from './Icons.jsx'
 
 const MAX_FILE_SIZE_MB = 10 // keep in sync with the server limit
 
@@ -40,8 +42,12 @@ export default function FileUpload({ file, onSelect, onError, disabled }) {
   }
 
   return (
-    <div
+    <motion.div
       className={`dropzone${isDragging ? ' dragging' : ''}${file ? ' has-file' : ''}${disabled ? ' disabled' : ''}`}
+      // Gentle scale on hover, a bit more while a file is dragged over it
+      animate={{ scale: isDragging ? 1.02 : 1 }}
+      whileHover={disabled ? undefined : { scale: 1.01 }}
+      transition={{ type: 'spring', stiffness: 400, damping: 28 }}
       role="button"
       tabIndex={disabled ? -1 : 0}
       aria-disabled={disabled}
@@ -66,10 +72,16 @@ export default function FileUpload({ file, onSelect, onError, disabled }) {
         }}
       />
 
-      <svg className="dropzone-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-        <path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3" />
-      </svg>
+      {/* key changes with the file so the icon "pops" each time a new file is chosen */}
+      <motion.span
+        key={file ? file.name + file.size : 'empty'}
+        className="dropzone-icon"
+        initial={{ scale: 0.8, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1, y: isDragging ? -4 : 0 }}
+        transition={{ type: 'spring', stiffness: 500, damping: 22 }}
+      >
+        {file ? <FileIcon size={30} /> : <UploadIcon size={30} />}
+      </motion.span>
 
       {file ? (
         <>
@@ -78,10 +90,10 @@ export default function FileUpload({ file, onSelect, onError, disabled }) {
         </>
       ) : (
         <>
-          <p><strong>Drag & drop your lecture PDF</strong></p>
+          <p className="dropzone-title">{isDragging ? 'Drop it here!' : 'Drag & drop your lecture PDF'}</p>
           <p className="muted">or <span className="link">browse files</span> · max {MAX_FILE_SIZE_MB} MB</p>
         </>
       )}
-    </div>
+    </motion.div>
   )
 }

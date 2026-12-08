@@ -426,6 +426,11 @@ a {
   }
 }
 
+/* Children don't capture drag events, so dragleave doesn't flicker over them */
+.dropzone > * {
+  pointer-events: none;
+}
+
 .dropzone-icon {
   display: grid;
   place-items: center;
@@ -435,6 +440,11 @@ a {
   border-radius: 18px;
   background: var(--primary-soft);
   color: var(--primary);
+}
+
+.dropzone.dragging .dropzone-icon {
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .dropzone.has-file .dropzone-icon {
@@ -522,6 +532,45 @@ a {
   left: 0;
   width: 120px;
   height: 64px;
+  perspective: 420px;
+}
+
+.book-cover {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 10px;
+  border-radius: 4px 4px 8px 8px;
+  background: var(--primary);
+}
+
+.book-page {
+  position: absolute;
+  bottom: 5px;
+  width: 56px;
+  height: 54px;
+  background-color: #fff;
+  /* ruled lines */
+  background-image: repeating-linear-gradient(180deg, transparent 0 9px, #dcdaf0 9px 10px);
+  background-position: 0 12px;
+  border: 2px solid var(--primary);
+}
+
+.book-page.left {
+  left: 4px;
+  border-radius: 8px 2px 2px 8px;
+}
+
+.book-page.right,
+.book-page.flip {
+  left: 60px;
+  border-radius: 2px 8px 8px 2px;
+}
+
+.book-page.flip {
+  transform-origin: left center;
+  background-color: var(--accent-soft);
 }
 
 .loading-message-slot {
