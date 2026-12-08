@@ -5,7 +5,7 @@ import { fadeUp, screen } from './motion.js'
 import Header from './components/Header.jsx'
 import Hero from './components/Hero.jsx'
 import Footer from './components/Footer.jsx'
-import { AlertIcon, FileIcon, SparkleIcon, UploadIcon } from './components/Icons.jsx'
+import { AlertIcon, BookIcon, FileIcon, LightbulbIcon, SparkleIcon, UploadIcon } from './components/Icons.jsx'
 import FileUpload from './components/FileUpload.jsx'
 import LoadingState from './components/LoadingState.jsx'
 import Tabs from './components/Tabs.jsx'
@@ -13,9 +13,22 @@ import NotesView from './components/NotesView.jsx'
 import Quiz from './components/Quiz.jsx'
 
 const TABS = [
-  { id: 'notes', label: 'Short Notes' },
-  { id: 'quiz', label: 'Quiz' },
+  { id: 'notes', label: 'Short Notes', icon: BookIcon },
+  { id: 'quiz', label: 'Quiz', icon: LightbulbIcon },
 ]
+
+/** Fades a tab panel in each time it becomes the visible one (it stays mounted). */
+function PanelFade({ visible, children }) {
+  return (
+    <motion.div
+      initial={false}
+      animate={visible ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
+      transition={{ duration: 0.25, ease: 'easeOut' }}
+    >
+      {children}
+    </motion.div>
+  )
+}
 
 export default function App() {
   const [file, setFile] = useState(null)
@@ -139,10 +152,14 @@ export default function App() {
                 {/* Both panels stay mounted so quiz progress isn't lost when switching tabs */}
                 <motion.div variants={fadeUp}>
                   <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" hidden={activeTab !== 'notes'}>
-                    <NotesView title={result.title} notes={result.notes} />
+                    <PanelFade visible={activeTab === 'notes'}>
+                      <NotesView title={result.title} notes={result.notes} />
+                    </PanelFade>
                   </div>
                   <div role="tabpanel" id="panel-quiz" aria-labelledby="tab-quiz" hidden={activeTab !== 'quiz'}>
-                    <Quiz questions={result.quiz} />
+                    <PanelFade visible={activeTab === 'quiz'}>
+                      <Quiz questions={result.quiz} />
+                    </PanelFade>
                   </div>
                 </motion.div>
               </motion.section>

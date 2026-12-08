@@ -1071,6 +1071,11 @@ a {
     padding: 32px 14px;
   }
 
+  .notes li {
+    padding: 12px;
+    gap: 10px;
+  }
+
   .results-header {
     flex-direction: column;
   }
